@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ur-Latn">
+<head>
+<meta charset="utf-8">
+<title>Shabash Chotu</title>
+<meta name="claude:search" content="A playful interactive 3D card: a glass heart with googly eyes and a stethoscope, filling with ruby beads as each interview gets done. Press a button to pour in the next one, shake it, spin it or let it float. Teal background, giant nickname, Roman Urdu jokes and a countdown to Match Day.">
+<meta name="description" content="Dr. Dil ki taraf se ek chota sa message. Kholo aur hilao!">
+<meta property="og:title" content="Shabash Chotu!">
+<meta property="og:description" content="Dr. Dil ki taraf se ek chota sa message. Kholo aur hilao!">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 29C5 20 2 15 2 10a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 5-3 10-14 19z' fill='%23ff3d57'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&family=Bowlby+One&display=swap">
+<style>
+:root{color-scheme:light;--bg:#08736d;--ink:#04302e;--bead:#ff3d57}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:#fff;font:500 16px/1.5 Archivo,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{min-height:46px;border:0;border-radius:99px;padding:0 20px;font-weight:650;cursor:pointer}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<script>
+/* Yahan se ginti badlo: kitne interviews ho gaye, kul kitne hain */
+const INTERVIEWS={done:2,total:4};
+const MATCH_DAY=[2027,3,19];
+</script>
+<style>
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#c:active{cursor:grabbing}
+.ui{position:relative;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:20px clamp(16px,3vw,40px) clamp(18px,3vw,34px);pointer-events:none}
+.ui button{pointer-events:auto}
+.top{display:flex;justify-content:flex-end}
+.foot{display:flex;justify-content:space-between;align-items:flex-end;gap:20px 32px;flex-wrap:wrap}
+h1{margin:0 0 8px;font-size:clamp(29px,4vw,50px);line-height:1.05;font-weight:800;letter-spacing:-.02em;white-space:pre-line}
+.say p{margin:0 0 14px;max-width:27em}.say small{display:block;font-size:14px;margin-top:10px}
+.quiet{background:rgb(3 40 38/.5)}.quiet:hover{background:rgb(3 40 38/.7)}
+.quiet[aria-pressed=true]{background:#fff;color:var(--ink)}
+#add{background:#fff;color:var(--ink);min-height:54px;padding:0 26px 0 20px;display:inline-flex;align-items:center;gap:12px;font-size:17px}
+#add svg{width:21px;height:21px;fill:var(--bead);flex:none}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+#bub{position:fixed;left:0;top:0;max-width:min(250px,calc(100vw - 32px));background:var(--ink);color:#fff;padding:12px 17px;border-radius:20px;font-weight:650;line-height:1.3;pointer-events:none;transform-origin:0 100%}
+#bub::after{content:"";position:absolute;width:18px;height:18px;background:inherit;left:14px;bottom:-5px;border-radius:0 0 0 14px;transform:skewX(28deg)}
+#bub.pop{animation:pop .38s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{scale:.55;opacity:0}}
+@media(max-width:820px){.foot{gap:14px}.say p{margin-bottom:12px}.acts button{padding:0 18px}
+#bub{transform-origin:50% 0}#bub::after{left:calc(50% - 9px);top:-5px;bottom:auto;transform:rotate(45deg);border-radius:3px}}
+</style>
+<canvas id="c" role="img" aria-label="CHOTU, with a glass heart in place of the O. The heart has googly eyes and a stethoscope and is partly full of red beads. Drag to tilt it."></canvas>
+<div id="bub" role="status">Dr. Dil, reporting for duty!</div>
+<main class="ui">
+  <div class="top"><button class="quiet" id="edit">Ginti badlo</button></div>
+  <div class="foot">
+    <div class="say">
+      <h1 id="h">2 interviews done,
+sirf 2 baqi!</h1>
+      <p id="p">Har interview pe yeh dil thora aur bharta hai, aur har moti ek dua hai.</p>
+      <button id="add"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29C5 20 2 15 2 10a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 5-3 10-14 19z"/></svg><span id="addt">Ek aur interview ho gaya!</span></button>
+      <small>Shabash Chotu! Seemab ki taraf se, dil se.</small>
+    </div>
+    <div class="acts">
+      <button class="quiet" id="shake">Hilao</button>
+      <button class="quiet" id="spin">Ghumao</button>
+      <button class="quiet" id="zero" aria-pressed="false">Udao</button>
+    </div>
+  </div>
+</main>
+
+<style>
+dialog{border:0;border-radius:22px;padding:24px;width:min(380px,calc(100vw - 32px));background:#fff;color:var(--ink);box-shadow:0 30px 80px rgb(2 30 28/.5)}
+dialog::backdrop{background:rgb(2 40 38/.5)}
+dialog h2{margin:0 0 14px;font-size:24px;line-height:1.1}
+dialog form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+dialog label{display:grid;gap:5px;font-size:14px;font-weight:650}
+dialog .w{grid-column:1/-1}
+dialog input{width:100%;height:46px;border:1.5px solid #8fb5b2;border-radius:12px;padding:0 12px;font-size:16px;font-weight:500;background:#fff}
+dialog :focus-visible{outline-color:#08736d}
+dialog .go{display:flex;gap:10px;flex-wrap:wrap}
+dialog .go button{background:#dcefed}dialog .go button[type=submit]{background:var(--ink);color:#fff}
+#err{margin:0;color:#b3102a;font-size:14px}#err:empty{display:none}
+</style>
+<dialog id="dlg" aria-labelledby="dt">
+  <h2 id="dt">Kitne interviews?</h2>
+  <form id="f">
+    <label>Ho gaye<input id="f-done" inputmode="numeric" autocomplete="off"></label>
+    <label>Kul kitne<input id="f-total" inputmode="numeric" autocomplete="off"></label>
+    <p class="w" id="err" role="alert"></p>
+    <div class="w go"><button type="submit">Save karo</button><button type="button" id="close">Rehne do</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),KEY='shabash-chotu';
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const LINES={
+  add:['Interviewer impress, hum sab proud!','Ek aur ho gaya! Ab steak to banta hai.','Itna acha interview? Pulao meri taraf se!'],
+  shake:['Oye! Main dil hoon, lassi nahi!','Bas karo, saari duaein hil gayin!','Tension bahar, duaein andar!'],
+  spin:['Chakkar aa gaya! Koi doctor hai yahan?','Yeh rotation to syllabus mein nahi thi!'],
+  zero:['Tension zero, gravity zero!','Dekho, khushi se ur raha hoon!'],
+  land:['Wapis duty pe aa gaya.'],
+  drag:['Hehe, gudgudi ho rahi hai!','Aaram se, Doctor sahiba!'],
+  tap:['Dhak dhak! Sab normal hai.','BP bilkul theek. Chai pi lo.','Checkup free hai, fees pulao hai.'],
+  full:['Main full ho gaya! Ab bas Match Day ka intezar.'],
+  again:['Chalo, phir se shuru!']
+};
+
+/* ---------- the heart: smooth blend of two lobes and a middle, all running down to one tip ---------- */
+const NECK=.17,N0=.52,NTOP=1.12;
+const smin=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25};
+function cone(x,y,z,ax,ay,r1,bx,by,r2){           // a ball rolling down to a smaller ball
+  const X=bx-ax,Y=by-ay,l=X*X+Y*Y,q=r1-r2,a=l-q*q,px=x-ax,py=y-ay,u=px*X+py*Y,v=u-l;
+  const x2=(px*l-X*u)**2+(py*l-Y*u)**2+(z*l)**2,u2=u*u*l,v2=v*v*l,k=q*q*x2;
+  if(Math.sign(v)*a*v2>k)return Math.sqrt(x2+v2)/l-r2;
+  if(Math.sign(u)*a*u2<k)return Math.sqrt(x2+u2)/l-r1;
+  return(Math.sqrt(x2*a/l)+u*q)/l-r1;
+}
+const heart=(x,y,z)=>{
+  const w=(y+.45)/.4,k=Math.max(.03,Math.min(1,(y+.8)/.7));
+  x/=1+.13*Math.exp(-w*w);                       // fuller cheeks, softer sides
+  return smin(smin(cone(x,y,z,.48,.36,.57,.0,-1.02,.07),cone(x,y,z,-.48,.36,.57,.0,-1.02,.07),.2*k),cone(x,y,z,0,-.05,.54,0,-.98,.07),.14*k);
+};
+// the same shape stored on a grid, so thousands of beads can ask cheaply
+const gs=.045,GX=60,GY=54,GZ=34,gx0=-1.33,gy0=-1.22,gz0=-.75,SD=new Float32Array(GX*GY*GZ);
+let VOL=0;
+for(let i=0,q=0;i<GX;i++)for(let j=0;j<GY;j++)for(let k=0;k<GZ;k++,q++){const d=SD[q]=heart(gx0+i*gs,gy0+j*gs,gz0+k*gs);if(d<0)VOL+=gs**3}
+const front=(x,y)=>{let z=0;if(heart(x,y,0)>0)return 0;for(let s=.4;s>.002;s/=2)if(heart(x,y,z+s)<0)z+=s;return z};
+const FZ=new Float32Array(GX*GY);for(let i=0;i<GX;i++)for(let j=0;j<GY;j++)FZ[i*GY+j]=front(gx0+i*gs,gy0+j*gs);
+const small=Math.min(innerWidth,innerHeight)<560;
+const r=small?.043:.036,CAP=Math.floor(VOL*.66/(4/3*Math.PI*r**3));
+
+/* ---------- beads ---------- */
+const MAX=CAP+300;let n=0;
+const mk=()=>new Float32Array(MAX);
+let X=mk(),Y=mk(),Z=mk(),OX=mk(),OY=mk(),OZ=mk(),S=mk(),F=new Uint8Array(MAX);
+let tX=mk(),tY=mk(),tZ=mk(),tOX=mk(),tOY=mk(),tOZ=mk(),tS=mk(),tF=new Uint8Array(MAX);
+const cs=2*r*1.12,x0=-1.25-cs,y0=-1.2-cs,z0=-.75-cs,cx=Math.ceil(2.5/cs)+3,cy=Math.ceil(4.2/cs)+3,cz=Math.ceil(1.5/cs)+3,NC=cx*cy*cz;
+const start=new Int32Array(NC+2),cell=new Int32Array(MAX);
+const NB=[];for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(let c=-1;c<2;c++){const o=(a*cy+b)*cz+c;if(o>0)NB.push(o)}
+const lim=(v,m)=>v<1?1:v>m-2?m-2:v;
+function bin(){                                  // sort beads into cells, so neighbours sit together in memory
+  start.fill(0);
+  for(let i=0;i<n;i++)start[(cell[i]=(lim((X[i]-x0)/cs|0,cx)*cy+lim((Y[i]-y0)/cs|0,cy))*cz+lim((Z[i]-z0)/cs|0,cz))+1]++;
+  for(let i=0;i<=NC;i++)start[i+1]+=start[i];
+  for(let i=n-1;i>=0;i--){
+    const k=--start[cell[i]+1];
+    tX[k]=X[i];tY[k]=Y[i];tZ[k]=Z[i];tOX[k]=OX[i];tOY[k]=OY[i];tOZ[k]=OZ[i];tS[k]=S[i];tF[k]=F[i];
+  }
+  [X,tX]=[tX,X];[Y,tY]=[tY,Y];[Z,tZ]=[tZ,Z];[OX,tOX]=[tOX,OX];[OY,tOY]=[tOY,OY];[OZ,tOZ]=[tOZ,OZ];[S,tS]=[tS,S];[F,tF]=[tF,F];
+}                                                // afterwards cell c spans start[c+1] to start[c+2]
+const SP=new Float32Array(MAX),PA=new Int32Array(MAX*14),PB=new Int32Array(MAX*14);let np=0;
+function near(){                                 // every pair close enough to touch
+  const dd=(2*r*1.12)**2;np=0;
+  for(let i=0;i<n;i++){
+    const x=X[i],y=Y[i],w=Z[i],k0=(lim((x-x0)/cs|0,cx)*cy+lim((y-y0)/cs|0,cy))*cz+lim((w-z0)/cs|0,cz);
+    for(let q=-1;q<13;q++){
+      const k=q<0?k0:k0+NB[q];if(k>=NC)continue;
+      for(let j=q<0?i+1:start[k+1],e=start[k+2];j<e;j++){
+        const dx=X[j]-x,dy=Y[j]-y,dz=Z[j]-w;
+        if(dx*dx+dy*dy+dz*dz<dd&&np<PA.length){PA[np]=i;PB[np++]=j}
+      }
+    }
+  }
+}
+function pairs(){
+  const dd=4*r*r;
+  for(let k=0;k<np;k++){
+    const i=PA[k],j=PB[k],dx=X[j]-X[i],dy=Y[j]-Y[i],dz=Z[j]-Z[i],d2=dx*dx+dy*dy+dz*dz;
+    if(d2<dd&&d2>1e-10){
+      const d=Math.sqrt(d2),m=(2*r-d)/d*.47;
+      X[i]-=dx*m;Y[i]-=dy*m;Z[i]-=dz*m;X[j]+=dx*m;Y[j]+=dy*m;Z[j]+=dz*m;
+    }
+  }
+}
+function walls(){
+  const skin=-r*.75,NR=NECK-r;
+  for(let i=0;i<n;i++){
+    let x=X[i],y=Y[i],z=Z[i];
+    if(y>N0){                                    // in the glass neck
+      const q=Math.hypot(x,z);
+      if(F[i]||q<NECK){
+        if(F[i]&&y<N0+.06)F[i]=0;
+        if(y>N0+.12){if(q>NR){X[i]=x*NR/q;Z[i]=z*NR/q}if(!F[i]&&y>NTOP-r)Y[i]=NTOP-r;continue}
+      }
+    }
+    let a=(x-gx0)/gs,b=(y-gy0)/gs,c=(z-gz0)/gs;
+    a=a<0?0:a>GX-1.01?GX-1.01:a;b=b<0?0:b>GY-1.01?GY-1.01:b;c=c<0?0:c>GZ-1.01?GZ-1.01:c;
+    const I=a|0,J=b|0,K=c|0,o=(I*GY+J)*GZ+K;
+    if(SD[o]<skin-.09)continue;
+    a-=I;b-=J;c-=K;const u=GY*GZ,v=GZ;
+    const p0=SD[o]*(1-c)+SD[o+1]*c,p1=SD[o+v]*(1-c)+SD[o+v+1]*c,p2=SD[o+u]*(1-c)+SD[o+u+1]*c,p3=SD[o+u+v]*(1-c)+SD[o+u+v+1]*c;
+    const l=p0*(1-b)+p1*b,h=p2*(1-b)+p3*b,d=l*(1-a)+h*a;
+    if(d>skin){
+      let gx=h-l,gy=(p1-p0)*(1-a)+(p3-p2)*a,gz=((SD[o+1]-SD[o])*(1-b)+(SD[o+v+1]-SD[o+v])*b)*(1-a)+((SD[o+u+1]-SD[o+u])*(1-b)+(SD[o+u+v+1]-SD[o+u+v])*b)*a;
+      const m=(d-skin)/(Math.hypot(gx,gy,gz)||1);X[i]=x-gx*m;Y[i]=y-gy*m;Z[i]=z-gz*m;
+    }
+  }
+}
+let still=0,moved=0;
+function step(h,g,m,sx,sy,sz){                   // g: gravity seen from inside the heart, m: how the heart turned
+  const G=h*h,vm=r*1.6,t=clock*.7;moved=0;
+  for(let i=0;i<n;i++){
+    let x=X[i],y=Y[i],z=Z[i],vx=x-OX[i],vy=y-OY[i],vz=z-OZ[i];
+    if(m){
+      const a=m[0]*x+m[4]*y+m[8]*z-sx,b=m[1]*x+m[5]*y+m[9]*z-sy,c=m[2]*x+m[6]*y+m[10]*z-sz;
+      const p=m[0]*vx+m[4]*vy+m[8]*vz,q=m[1]*vx+m[5]*vy+m[9]*vz,w=m[2]*vx+m[6]*vy+m[10]*vz;
+      x=a;y=b;z=c;vx=p;vy=q;vz=w;
+    }
+    const v=Math.sqrt(vx*vx+vy*vy+vz*vz);moved+=v;
+    let k=zero?.9985:v<r*.05?.955:.992;if(v*k>vm)k=vm/v;
+    let ax=g[0],ay=g[1],az=g[2];
+    if(zero){ax+=.5*Math.sin(y*2.9+t)+.25*Math.sin(z*5+S[i]*6);ay+=.55*Math.sin(x*2.6-t*1.2)+.2*Math.cos(S[i]*40+t);az+=.3*Math.cos(x*2.9+y*2.2+t)}
+    OX[i]=x;OY[i]=y;OZ[i]=z;
+    X[i]=x+vx*k+ax*G;Y[i]=y+vy*k+ay*G;Z[i]=z+vz*k+az*G;
+  }
+  bin();near();
+  for(let i=0;i<n;i++)SP[i]=Math.hypot(X[i]-OX[i],Y[i]-OY[i],Z[i]-OZ[i]);
+  for(let k=0;k<5;k++){pairs();walls()}
+  for(let i=0;i<n;i++){                          // being pushed apart may move a bead, but not launch it
+    const a=X[i]-OX[i],b=Y[i]-OY[i],c=Z[i]-OZ[i],v=Math.hypot(a,b,c),m=SP[i]+r*.02;
+    if(v>m){const q=m/v;OX[i]=X[i]-a*q;OY[i]=Y[i]-b*q;OZ[i]=Z[i]-c*q}
+  }
+}
+function fill(count){                            // stack beads from the tip up
+  n=0;const a=2*r*1.01,hy=a*.8165,hz=a*.866;let l=0;
+  for(let y=-1.05;y<.95&&n<count;y+=hy,l++){
+    let row=0;const layer=[];
+    for(let z=-.62+(l%2)*hz/3;z<.62;z+=hz,row++)for(let x=-1.1+((row+l)%2)*a/2;x<1.1;x+=a)if(heart(x,y,z)<-r)layer.push([x,z]);
+    if(layer.length>count-n)layer.sort(()=>Math.random()-.5);
+    for(const [x,z] of layer){if(n>=count)break;
+      X[n]=OX[n]=x+(Math.random()-.5)*r*.3;Y[n]=OY[n]=y;Z[n]=OZ[n]=z+(Math.random()-.5)*r*.3;S[n]=Math.random();F[n]=0;n++}
+  }
+  still=0;
+}
+function drip(){
+  if(n>=MAX)return;const a=Math.random()*6.283,q=Math.sqrt(Math.random())*(NECK-r);
+  X[n]=OX[n]=q*Math.cos(a);Z[n]=OZ[n]=q*Math.sin(a);Y[n]=2.3+Math.random()*.25;OY[n]=Y[n]+.045;S[n]=Math.random();F[n]=1;n++;
+}
+
+/* ---------- state and words ---------- */
+let done=INTERVIEWS.done,total=INTERVIEWS.total,queue=0,zero=false,clock=0,lidOpen=0,cheer=0;
+let dragX=0,dragZ=0,tx=0,tz=0,held=null,shakeT=9,spinT=9;
+const beadsFor=d=>Math.round(CAP*Math.min(1,d/total));
+function days(){const t=new Date();return Math.round((Date.UTC(MATCH_DAY[0],MATCH_DAY[1]-1,MATCH_DAY[2])-Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)}
+function say(){
+  const left=total-done,d=days();
+  $('h').textContent=left<=0?'Saare interviews done.\nDil full!':done+(done===1?' interview':' interviews')+' done,\nsirf '+left+' baqi!';
+  $('p').textContent='Har interview pe yeh dil thora aur bharta hai, aur har moti ek dua hai.'+(d>1?` Match Day mein ${d} din.`:d===1?' Match Day kal hai!':d===0?' Aaj Match Day hai!':'');
+  $('addt').textContent=left<=0?'Phir se dekho':'Ek aur interview ho gaya!';
+}
+function talk(t){const b=$('bub');b.textContent=t;b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');place()}
+let place=()=>{};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({done,total}))}catch(e){}};
+
+/* ---------- picture ---------- */
+let gl;
+try{gl=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,powerPreference:'high-performance'})}
+catch(e){$('bub').textContent='3D dil ke liye WebGL wala browser chahiye.'}
+if(gl){
+gl.outputEncoding=THREE.sRGBEncoding;
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(26,1,.1,60);
+const yaw=new THREE.Group(),tank=new THREE.Group();scene.add(yaw);yaw.add(tank);
+const WZ=-1.9,wordC=document.createElement('canvas'),wordT=new THREE.CanvasTexture(wordC);wordT.minFilter=THREE.LinearMipmapLinearFilter;wordT.anisotropy=8;
+const U={uWord:{value:wordT},uRect:{value:new THREE.Vector4(0,0,1,1)},uBg:{value:V3(8/255,115/255,109/255)},uInk:{value:V3(1,.95,.88)},uSh:{value:new THREE.Vector4(0,0,1,0)},uBead:{value:V3(1,.2,.31)},uPx:{value:1},uR:{value:r},uSpan:{value:3}};
+const WALL=`uniform sampler2D uWord;uniform vec4 uRect,uSh;uniform vec3 uBg,uInk,uBead;uniform float uSpan;
+float cone(vec2 p,vec2 a,float ra,vec2 b,float rb){vec2 d=b-a;float h=clamp(dot(p-a,d)/dot(d,d),0.,1.);return length(p-a-d*h)-mix(ra,rb,h);}
+vec3 wall(vec2 p){
+  float g=length((p-uRect.xy-vec2(-.35,.35)*uSpan)/uSpan);
+  vec3 c=uBg*(1.24-.36*smoothstep(.1,1.6,g));
+  vec2 u=(p-uRect.xy)/(2.*uRect.zw)+.5;
+  float a=(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.)?texture2D(uWord,u).r:0.;
+  c=mix(c,uInk*(1.02-.1*smoothstep(.2,1.5,g)),a);
+  vec2 q=p-uSh.xy;q=vec2(q.x*uSh.z+q.y*uSh.w,-q.x*uSh.w+q.y*uSh.z);q.x=abs(q.x);
+  float d=min(cone(q,vec2(.5,.36),.56,vec2(0.,-.98),.1),cone(q,vec2(0.),.5,vec2(0.,-.95),.1));
+  c*=1.-.52*(1.-smoothstep(-.32,.5,d));
+  c+=uBead*.07*(1.-smoothstep(-.6,.1,d));
+  return c;}`;
+const vs=`varying vec3 P,N;void main(){vec4 w=modelMatrix*vec4(position,1.);P=w.xyz;N=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`;
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(90,70),new THREE.ShaderMaterial({uniforms:U,vertexShader:vs,fragmentShader:WALL+`varying vec3 P,N;void main(){gl_FragColor=vec4(wall(P.xy),1.);}`,depthWrite:false}));
+wall.position.z=WZ;wall.renderOrder=-3;scene.add(wall);
+const backM=new THREE.ShaderMaterial({uniforms:U,vertexShader:vs,side:THREE.BackSide,depthWrite:false,fragmentShader:WALL+`varying vec3 P,N;void main(){
+  vec3 V=normalize(P-cameraPosition),M=normalize(N);float k=1.-abs(dot(V,M));
+  vec3 D=normalize(V+vec3(-M.xy*(.1+.6*k*k*k),0.));
+  vec3 c=wall((P+D*((${WZ.toFixed(1)}-P.z)/min(D.z,-.05))).xy);
+  c=mix(c,vec3(1.,.93,.93),.08+.1*max(0.,-M.y)+.32*pow(k,3.));
+  c*=1.-.25*smoothstep(.75,1.,k);
+  gl_FragColor=vec4(c,1.);}`});
+const frontM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexShader:vs,fragmentShader:`varying vec3 P,N;
+  float box(float a,float b,float s,float x){return smoothstep(a-s,a+s,x)*(1.-smoothstep(b-s,b+s,x));}
+  void main(){vec3 V=normalize(P-cameraPosition),M=normalize(N),Q=reflect(V,M);float k=1.-abs(dot(V,M));
+  float a=box(.56,.84,.03,Q.y)*box(-.6,-.02,.03,Q.x)*step(-.3,Q.z)*.72;
+  a+=box(.56,.84,.03,Q.y)*box(.06,.16,.02,Q.x)*step(-.3,Q.z)*.5;
+  a+=box(-.8,-.62,.06,Q.y)*box(-.5,.5,.2,Q.x)*.14;
+  a+=box(.86,.95,.03,Q.x)*box(-.3,.35,.08,Q.y)*.4;
+  float e=smoothstep(.86,1.,k)*.35;
+  gl_FragColor=vec4(mix(vec3(1.),vec3(.02,.2,.2),e*.6),clamp(pow(k,3.)*.7+a+e*.3,0.,.92));}`});
+
+// glass skin: push a sphere out until it meets the shape
+function surf(d,off=0){                          // walk from the middle along d to the skin
+  let a=0,b=2;const at=t=>heart(d.x*t,.1+d.y*t,d.z*t)-off;
+  for(let i=0;i<26;i++){const m=(a+b)/2;at(m)<0?a=m:b=m}
+  return V3(d.x*a,.1+d.y*a,d.z*a);
+}
+const norm=p=>{const e=.004;return V3(heart(p.x+e,p.y,p.z)-heart(p.x-e,p.y,p.z),heart(p.x,p.y+e,p.z)-heart(p.x,p.y-e,p.z),heart(p.x,p.y,p.z+e)-heart(p.x,p.y,p.z-e)).normalize()};
+const shell=new THREE.SphereGeometry(1,190,130);
+{const a=shell.attributes.position,b=shell.attributes.normal,d=V3(0,0,0);for(let i=0;i<a.count;i++){d.fromBufferAttribute(a,i).normalize();const p=surf(d,.045),q=norm(p);a.setXYZ(i,p.x,p.y,p.z);b.setXYZ(i,q.x,q.y,q.z)}}
+const neckG=new THREE.CylinderGeometry(NECK+.035,NECK+.035,.5,48,1,true);neckG.translate(0,.88,0);
+for(const [g,m,o] of [[shell,backM,-2],[neckG,backM,-2],[shell,frontM,5],[neckG,frontM,4]]){const x=new THREE.Mesh(g,m);x.renderOrder=o;tank.add(x)}
+
+// studio light
+const env=new THREE.Scene();env.background=new THREE.Color(.1,.3,.3);
+for(const [x,y,z,w,h,i] of [[0,6,1,8,3,9],[-7,2,3,2,6,5],[6,-1,5,1.2,6,3],[0,1,9,6,3,1.6]]){const q=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i),side:THREE.DoubleSide}));q.position.set(x,y,z);q.lookAt(0,0,0);env.add(q)}
+scene.environment=new THREE.PMREMGenerator(gl).fromScene(env,.03).texture;
+const sun=new THREE.DirectionalLight(0xffffff,1);sun.position.set(-4,6,5);scene.add(sun);
+const mat=(color,roughness,metalness,envMapIntensity=1)=>new THREE.MeshStandardMaterial({color,roughness,metalness,envMapIntensity});
+const gold=mat(0xffc65c,.22,1),steel=mat(0xe2e8ee,.18,1),rubber=mat(0x06101a,.3,0,.32),white=mat(0xfffdf8,.2,0,.6),black=mat(0x08090d,.12,0,.9);
+const put=(g,m,p,parent=tank)=>{const o=new THREE.Mesh(g,m);p&&o.position.copy(p);parent.add(o);return o};
+// gold lip and lid on the neck
+for(const [y,R] of [[NTOP+.01,NECK+.035]]){put(new THREE.TorusGeometry(R,.03,14,64),gold,V3(0,y,0)).rotation.x=Math.PI/2}
+const hinge=new THREE.Group();hinge.position.set(.22,NTOP+.04,0);tank.add(hinge);
+{const pts=[[0,0],[.23,0],[.235,.02],[.22,.06],[.16,.1],[.06,.12],[.045,.15],[.05,.19],[.03,.215],[0,.22]].map(p=>new THREE.Vector2(...p));put(new THREE.LatheGeometry(pts,48),gold,V3(-.22,0,0),hinge)}
+
+// Dr. Dil's face
+const eyes=[],up=V3(0,0,1);
+for(const s of [-1,1]){
+  const p=surf(V3(s*.36,.08,.62).normalize(),.05),q=norm(p).lerp(up,.45).normalize(),g=new THREE.Group();
+  g.position.copy(p).addScaledVector(q,.01);g.quaternion.setFromUnitVectors(up,q);tank.add(g);
+  const ball=new THREE.SphereGeometry(1,40,28);
+  const w=put(ball,white,null,g);w.scale.set(.185,.185,.07);
+  const rim=put(new THREE.TorusGeometry(.183,.012,10,60),rubber,null,g);
+  const b=put(ball,black,V3(0,0,.045),g);b.scale.set(.088,.088,.045);
+  const lid=put(new THREE.SphereGeometry(1,40,20,0,Math.PI*2,0,Math.PI/2),mat(0xff5d72,.35,0,.6),null,g);lid.scale.set(.2,.2,.115);lid.rotation.x=.1;lid.visible=false;
+  eyes.push({g,b,lid,x:0,y:-.05,vx:0,vy:0,m:s<0?1:1.25});
+}
+{const pts=[];for(let i=0;i<=14;i++){const t=i/14*2-1;const p=surf(V3(t*.24,-.2-.11*(1-t*t),.62).normalize(),.06);pts.push(p)}
+put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),50,.024,12),rubber);for(const p of [pts[0],pts[14]])put(new THREE.SphereGeometry(.024,16,12),rubber,p)}
+
+// stethoscope, hugging the glass: ear pieces on the left, over the back, chest piece on the right
+{const P=(x,y,z,o=.085)=>surf(V3(x,y,z).normalize(),o);
+const path=[P(-.74,-.42,.42),P(-.92,-.1,.42),P(-.98,.3,.3),P(-.8,.75,.12),P(-.5,.95,-.22),P(-.2,.8,-.5),P(.2,.8,-.5),P(.5,.95,-.22),P(.8,.75,.12),P(.98,.3,.34),P(.9,-.12,.5),P(.66,-.42,.56),P(.46,-.62,.62,.1)];
+put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path),200,.04,14),rubber);
+const j=path[0];put(new THREE.SphereGeometry(.055,20,16),steel,j);
+for(const [a,b] of [[P(-.72,-.62,.34,.1),P(-.66,-.86,.3,.13)],[P(-.5,-.62,.46,.1),P(-.36,-.84,.46,.13)]]){
+  put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([j,a,b]),40,.022,12),steel);put(new THREE.SphereGeometry(.042,18,14),rubber,b)}
+const e=path[12],q=norm(e).lerp(up,.25).normalize(),g=new THREE.Group();g.position.copy(e).addScaledVector(q,.0);g.quaternion.setFromUnitVectors(V3(0,1,0),q);tank.add(g);
+put(new THREE.CylinderGeometry(.15,.165,.075,56),steel,null,g);put(new THREE.TorusGeometry(.152,.018,12,56),rubber,V3(0,.036,0),g).rotation.x=Math.PI/2;
+put(new THREE.CylinderGeometry(.132,.132,.02,48),white,V3(0,.035,0),g)}
+
+// beads: each is a lit sphere drawn on a point
+const bg=new THREE.BufferGeometry(),pos=new THREE.BufferAttribute(new Float32Array(MAX*3),3),sd=new THREE.BufferAttribute(new Float32Array(MAX*2),2);
+pos.setUsage(THREE.DynamicDrawUsage);sd.setUsage(THREE.DynamicDrawUsage);bg.setAttribute('position',pos);bg.setAttribute('sd',sd);
+const beads=new THREE.Points(bg,new THREE.ShaderMaterial({uniforms:U,vertexShader:`attribute vec2 sd;uniform float uPx,uR;uniform vec3 uBead;varying float A;varying vec3 C;
+  void main(){vec4 v=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*v;gl_PointSize=2.*uR*uPx/-v.z;float T=sd.x;
+  C=T<.8?uBead*(.84+.24*T):T<.92?vec3(1.,.62,.66):vec3(1.,.8,.42);
+  A=mix(.4,1.,exp(-max(0.,sd.y-.06)*3.2))*(.84+.16*smoothstep(-1.,.4,position.y));}`,
+  fragmentShader:`uniform vec3 uBg;varying float A;varying vec3 C;void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;
+  vec3 N=vec3(q.x,-q.y,sqrt(1.-d)),L=normalize(vec3(-.42,.72,.55));
+  float l=clamp(dot(N,L)*.62+.38,0.,1.);
+  vec3 c=mix(C*C*.42+vec3(.05,0.,.02),C,smoothstep(.08,.85,l));
+  c+=uBg*.2*max(0.,-N.y)*(1.-N.z);c*=A;
+  c+=vec3(1.,.95,.93)*(pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),46.)*.85+.1*pow(max(0.,dot(N,L)),6.))*A*A;
+  gl_FragColor=vec4(c,1.);}`}));
+beads.frustumCulled=false;beads.renderOrder=1;tank.add(beads);
+
+/* ---------- layout ---------- */
+let wide=true,ppx=200,midY=300;
+place=()=>{
+  const b=$('bub'),W=innerWidth,w=b.offsetWidth,h=b.offsetHeight;let x,y;
+  if(wide){x=Math.min(W-w-16,W/2+ppx*.72);y=Math.max(74,midY-ppx*.98-h)}
+  else{x=(W-w)/2;y=midY+ppx*1.17}
+  b.style.left=x+'px';b.style.top=y+'px';
+};
+function size(){
+  const W=innerWidth,Hh=innerHeight;wide=W>820;
+  gl.setPixelRatio(Math.min(devicePixelRatio||1,2));gl.setSize(W,Hh,false);
+  const foot=document.querySelector('.say').getBoundingClientRect().top;
+  const top=wide?Hh*.03:76,bot=wide?Hh*.77:Math.max(foot-78,Hh*.42);
+  const lh0=wide?0:Math.min(W*.24,(bot-top)*.3);  // on a phone the word sits above the heart
+  const px=ppx=Math.min((bot-top-lh0*.62)/2.5,W*(wide?.34:.86)/2.4);
+  const cyy=wide?(top+bot)/2+px*.1:bot-px*1.17;midY=cyy;
+  const tan=Math.tan(13*Math.PI/180),dist=Hh/(2*tan*px);
+  cam.aspect=W/Hh;cam.position.set(0,dist*.05,dist);cam.lookAt(0,0,0);
+  cam.setViewOffset(W,Hh,0,Hh/2-cyy,W,Hh);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  U.uPx.value=gl.domElement.height*.5*cam.projectionMatrix.elements[5];
+  const hit=(x,y)=>{const v=V3(x/W*2-1,1-y/Hh*2,.5).unproject(cam).sub(cam.position);return cam.position.clone().addScaledVector(v,(WZ-cam.position.z)/v.z)};
+  // the word, drawn in screen pixels: on a wide screen the heart itself is the O
+  const c=wordC.getContext('2d'),ww=W*.96,font=s=>`${s}px "Bowlby One","Archivo Black",Impact,sans-serif`;
+  c.font=font(100);const L=c.measureText('CH').width,R=c.measureText('TU').width,A=c.measureText('CHOTU').width;
+  const gap=wide?px*2.42:0,fs=wide?(ww-gap)/2/Math.max(L,R)*100:ww/A*100;
+  const cap=fs*.74,wt=Hh*.1,st=wide?Math.min(1.9,Math.max(.8,(foot-18-wt)/(cap*1.1))):Math.max(1,Math.min(1.7,lh0*1.25/cap)),hh=cap*st*1.1,k=2048/ww;
+  wordC.width=2048;wordC.height=Math.ceil(hh*k);c.fillStyle='#000';c.fillRect(0,0,2048,wordC.height);
+  c.setTransform(k,0,0,k*st,0,0);c.font=font(fs);c.fillStyle='#fff';const base=cap*1.05;
+  if(wide){c.textAlign='right';c.fillText('CH',ww/2-gap/2,base);c.textAlign='left';c.fillText('TU',ww/2+gap/2,base)}
+  else{c.textAlign='center';c.fillText('CHOTU',ww/2,base)}
+  c.setTransform(1,0,0,1,0,0);wordT.dispose();wordT.needsUpdate=true;
+  const my=wide?Math.min(wt+hh/2+Math.max(0,foot-18-wt-hh)*.6,foot-18-hh/2):top+hh/2,a=hit(W/2-ww/2,my-hh/2),b=hit(W/2+ww/2,my+hh/2);
+  U.uRect.value.set((a.x+b.x)/2,(a.y+b.y)/2,(b.x-a.x)/2,(a.y-b.y)/2);U.uSpan.value=(b.x-a.x)/2;
+  place();
+}
+
+/* ---------- every frame ---------- */
+const qT=new THREE.Quaternion(),qO=new THREE.Quaternion(),eu=new THREE.Euler(),off=V3(0,0,0),offO=V3(0,0,0),mm=new THREE.Matrix4(),gv=V3(0,0,0),dv=V3(0,0,0),qi=new THREE.Quaternion(),ev=V3(0,0,0);
+let first=true,slow=0,jam=0,blink=2.5;
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function pose(h){
+  clock+=h;shakeT+=h;spinT+=h;
+  tx+=(dragX-tx)*Math.min(1,h*9);tz+=(dragZ-tz)*Math.min(1,h*9);
+  const e=shakeT<1.1?Math.sin(shakeT/1.1*Math.PI):0,w=shakeT*30;
+  off.set(e*.2*Math.sin(w),e*.14*Math.sin(w*1.31+1),0);
+  eu.set(tx,0,-.05+tz+(spinT<2.6?-ease(spinT/2.6)*Math.PI*2:0)+e*.15*Math.sin(w*.8));qT.setFromEuler(eu);
+}
+function sim(h){
+  if(h<1e-5)return;
+  pose(h);
+  const turned=first||qT.angleTo(qO)>1e-5||off.distanceToSquared(offO)>1e-9;
+  qi.copy(qT).invert();gv.set(0,zero?0:-9.5,0).applyQuaternion(qi);
+  if(!first)ev.copy(off).sub(offO).applyQuaternion(qi).divideScalar(h);
+  for(const o of eyes){                          // googly pupils swing on a loose spring
+    const wob=zero?.6*Math.sin(clock*2.1+o.m*3):0;
+    o.vx+=(gv.x*o.m*1.6-o.x*110-o.vx*5+wob*8)*h-ev.x*h*22;o.vy+=(gv.y*o.m*.42-o.y*110-o.vy*5+(zero?.5*Math.cos(clock*1.7+o.m)*8:0))*h-ev.y*h*22;
+    o.x+=o.vx*h;o.y+=o.vy*h;const d=Math.hypot(o.x,o.y),M=.092;if(d>M){const nx=o.x/d,ny=o.y/d,v=o.vx*nx+o.vy*ny;o.x=nx*M;o.y=ny*M;if(v>0){o.vx-=1.5*v*nx;o.vy-=1.5*v*ny}}
+  }
+  if(queue>0&&lidOpen>.6){let k=Math.min(queue,small?2:3);while(k--){drip();queue--}still=0}
+  if(turned||zero)still=0;
+  if(still>50)return;
+  let m=null;
+  if(turned&&!first){mm.makeRotationFromQuaternion(qO.premultiply(qi));m=mm.elements;dv.copy(off).sub(offO).applyQuaternion(qi)}else dv.set(0,0,0);
+  step(h,[gv.x,gv.y,gv.z],m,dv.x,dv.y,dv.z);
+  qO.copy(qT);offO.copy(off);first=false;
+  moved/=n||1;still=moved<r*.022&&!queue?still+1:Math.max(0,still-1);
+}
+function frame(dt,draw=true){
+  const t0=performance.now(),k=slow>13?1:2,h=Math.min(dt,1/50)/k;
+  for(let i=0;i<k;i++)sim(h);
+  slow+=(performance.now()-t0-slow)*.05;
+  let open=queue>0?1:0;if(!open)for(let i=0;i<n;i++)if(F[i]&&Y[i]>NTOP-.1){open=1;break}
+  jam=open&&!queue?jam+dt:0;
+  if(jam>2){                                     // anything still waiting above a full neck quietly goes
+    let k=0;for(let i=0;i<n;i++)if(Y[i]<NTOP-r){X[k]=X[i];Y[k]=Y[i];Z[k]=Z[i];OX[k]=OX[i];OY[k]=OY[i];OZ[k]=OZ[i];S[k]=S[i];F[k++]=F[i]}
+    n=k;jam=0;still=0;
+  }
+  lidOpen+=(open-lidOpen)*Math.min(1,dt*(open?9:5));hinge.rotation.z=-lidOpen*2;
+  cheer=Math.max(0,cheer-dt*.4);
+  if(!draw)return;
+  tank.quaternion.copy(qT);tank.position.copy(off);
+  let beat=0;
+  if(!calm){                                     // lub dub
+    const p=clock*(1+cheer*.7)%1.15,g=(c,w)=>Math.exp(-(((p-c)/w)**2));beat=(g(.12,.05)+.6*g(.34,.06))*(.022+cheer*.05);
+    tank.position.y+=.035*Math.sin(clock*1.3)*(zero?2:1);
+  }
+  tank.scale.setScalar(1+beat);
+  yaw.rotation.y=-.12+(calm?0:.16*Math.sin(clock*.5));
+  blink-=dt;const shut=blink<.13||(spinT<2.4&&spinT>1.9);if(blink<0)blink=2+Math.random()*3.5;
+  for(const o of eyes){o.b.position.x=o.x;o.b.position.y=o.y;o.lid.visible=shut&&!calm;o.lid.rotation.x=Math.PI/2}
+  U.uSh.value.set(.62+off.x,-.72+off.y,Math.cos(eu.z),Math.sin(eu.z));
+  const a=pos.array,s=sd.array;
+  for(let i=0,j=0,q=0;i<n;i++){
+    const x=X[i],y=Y[i],z=Z[i];a[j++]=x;a[j++]=y;a[j++]=z;
+    const I=(x-gx0)/gs+.5|0,J=(y-gy0)/gs+.5|0;s[q++]=S[i];s[q++]=y>N0+.12||I<0||I>=GX||J<0||J>=GY?0:FZ[I*GY+J]-z;
+  }
+  pos.needsUpdate=true;sd.needsUpdate=true;bg.setDrawRange(0,n);
+  gl.render(scene,cam);
+}
+
+/* ---------- controls ---------- */
+function restart(){queue=0;fill(beadsFor(done));say();size()}
+$('add').onclick=()=>{
+  if(done>=total){done=Math.min(INTERVIEWS.done,total-1);save();restart();shakeT=0;talk(pick(LINES.again));return}
+  if(zero)gravity(false);
+  const b=beadsFor(done);done++;queue+=beadsFor(done)-b;cheer=1;save();say();talk(pick(done>=total?LINES.full:LINES.add));
+};
+$('shake').onclick=()=>{shakeT=0;talk(pick(LINES.shake))};
+$('spin').onclick=()=>{if(spinT>2.6)spinT=0;talk(pick(LINES.spin))};
+function gravity(z){zero=z;$('zero').setAttribute('aria-pressed',z);if(z)for(let i=0;i<n;i++){OY[i]-=.003+.01*S[i];OX[i]+=(S[i]*7%1-.5)*.01}still=0}
+$('zero').onclick=()=>{gravity(!zero);talk(pick(zero?LINES.zero:LINES.land))};
+const cv=$('c');let far=0;
+cv.onpointerdown=e=>{held=[e.clientX,e.clientY];far=0;cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!held)return;const x=e.clientX-held[0],y=e.clientY-held[1];
+  if(far<60&&Math.hypot(x,y)>=60)talk(pick(LINES.drag));far=Math.max(far,Math.hypot(x,y));
+  dragZ=Math.max(-2.6,Math.min(2.6,-x/170));dragX=Math.max(-.6,Math.min(.6,y/320))};
+cv.onpointerup=e=>{if(held&&far<8&&Math.hypot(e.clientX-innerWidth/2,e.clientY-midY)<ppx*1.1){cheer=.6;blink=.13;talk(pick(LINES.tap))}held=null;dragX=dragZ=0};
+cv.onpointercancel=()=>{held=null;dragX=dragZ=0};
+$('edit').onclick=()=>{$('f-done').value=done;$('f-total').value=total;$('err').textContent='';$('dlg').showModal()};
+$('close').onclick=()=>$('dlg').close();
+$('f').onsubmit=e=>{
+  e.preventDefault();const d=parseInt($('f-done').value,10),t=parseInt($('f-total').value,10);
+  if(!(t>0&&t<=99))return $('err').textContent='Kul interviews 1 se 99 tak likho.';
+  if(!(d>=0&&d<=t))return $('err').textContent='Ho gaye wale 0 se '+t+' tak hone chahiye.';
+  done=d;total=t;save();$('dlg').close();restart();
+};
+addEventListener('resize',size);
+
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.total>0&&s.done>=0&&s.done<=s.total){done=s.done;total=s.total}}catch(e){}
+restart();shakeT=.35;for(let i=0;i<60;i++)frame(1/60,false);
+document.fonts?.load('40px "Bowlby One"').then(size).catch(()=>{});
+let t=performance.now();(function loop(){const u=performance.now();frame(Math.min(.05,(u-t)/1000));t=u;requestAnimationFrame(loop)})();
+window.demo={frame,eyes,info:()=>({n,CAP,VOL:+VOL.toFixed(2),still,moved:+(moved/r).toFixed(3),slow:+slow.toFixed(1),out:(()=>{let o=0;for(let i=0;i<n;i++)if(heart(X[i],Y[i],Z[i])>.02&&Math.hypot(X[i],Z[i])>NECK)o++;return o})()})};
+}
+}
+</script>
+</body>
+</html>
